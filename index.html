@@ -61,43 +61,6 @@ h1 {
   clip-path: inset(50%);
   margin: 0;
 }
-footer {
-  position: absolute;
-  inset-inline: calc(4px * var(--site-space, 1));
-  bottom: max(2.2%, env(safe-area-inset-bottom));
-  text-align: center;
-  pointer-events: none;
-}
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: calc(6px * var(--site-space, 1));
-}
-button {
-  pointer-events: auto;
-  font: inherit;
-  font-size: calc(14px * var(--site-type, 1));
-  min-height: 44px;
-  padding: 0 calc(15px * var(--site-space, 1));
-  border-radius: 100px;
-  color: var(--site-fg);
-  border: 1px solid var(--site-border);
-  background: var(--site-surface);
-  cursor: pointer;
-  transition: background calc(200ms * var(--site-motion, 1)),
-              border-color calc(200ms * var(--site-motion, 1));
-}
-button:hover { border-color: var(--site-fg); filter: brightness(1.3); }
-button:focus-visible { outline: 2px solid var(--site-fg); outline-offset: 4px; }
-button[aria-pressed="false"] { background: var(--site-bg); color: var(--site-muted); }
-.symbol { display: inline-block; width: 1.25em; color: var(--site-accent); }
-#music-message {
-  margin: calc(7px * var(--site-space, 1)) 0 0;
-  font-size: calc(13px * var(--site-type, 1));
-  color: var(--site-muted);
-}
-#music-message a { color: var(--site-fg); pointer-events: auto; }
 .still-tree {
   position: absolute;
   inset: 25% 15% 22%;
@@ -108,17 +71,6 @@ button[aria-pressed="false"] { background: var(--site-bg); color: var(--site-mut
   text-shadow: 0 0 60px var(--site-accent);
 }
 .still-tree[hidden] { display: none; }
-@media (max-width: 520px), (max-height: 650px) {
-  button { padding: 0 calc(8px * var(--site-space, 1)); }
-}
-@media (max-height: 520px) and (orientation: landscape) {
-  .controls { gap: calc(2px * var(--site-space, 1)); }
-  button { font-size: calc(12px * var(--site-type, 1)); padding: 0 calc(5px * var(--site-space, 1)); min-height: 30px; }
-  .symbol { display: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  button { transition: none; }
-}
 </style>
 <script>
 /* 托管边缘会注入品牌角标，页面层将其移除，只保留贺卡本体 */
@@ -169,16 +121,7 @@ button[aria-pressed="false"] { background: var(--site-bg); color: var(--site-mut
   <canvas id="scene" role="img" aria-label="从斜上方俯拍的粉色粒子圣诞树，树身缠绕粉白色螺旋光带，空中飘着带拖尾的雪花"></canvas>
   <div class="still-tree" id="still-tree" hidden aria-label="圣诞树">🎄</div>
   <h1 lang="en">Merry Christmas</h1>
-  <footer id="interactions">
-    <div class="controls">
-      <button id="sparkle" type="button"><span class="symbol" aria-hidden="true">✦</span> 星光</button>
-      <button id="snow" type="button" aria-pressed="true"><span class="symbol" aria-hidden="true">❄</span> 飘雪</button>
-      <button id="motion" type="button" aria-pressed="true"><span class="symbol" aria-hidden="true">↻</span> 动画</button>
-      <button id="music" type="button" aria-pressed="false"><span class="symbol" aria-hidden="true">♫</span> 音乐</button>
-    </div>
-    <p id="music-message" role="status" hidden>音乐暂时无法播放。<a href="https://music.apple.com/us/song/1831292105" target="_blank" rel="noopener noreferrer">打开曲目</a></p>
-  </footer>
-  <audio id="soundtrack" preload="none" loop
+  <audio id="soundtrack" preload="auto" loop
     src="https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/6a/1c/8f/6a1c8fc3-b051-0fac-4774-67c3dbb6aaab/mzaf_5541768653188983312.plus.aac.p.m4a"></audio>
 </main>
 <noscript><style>#still-tree[hidden] { display: grid; }</style></noscript>
@@ -192,16 +135,11 @@ button[aria-pressed="false"] { background: var(--site-bg); color: var(--site-mut
   }
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const motionButton = document.getElementById('motion');
-  const snowButton = document.getElementById('snow');
-  const musicButton = document.getElementById('music');
-  const musicMessage = document.getElementById('music-message');
   const TAU = Math.PI * 2;
   const random = (min, max) => min + Math.random() * (max - min);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const cameraDistance = 3.85;
   const targetHeight = .49;
-  /* 树顶点星之后，标题缓慢浮现；落款随后跟上 */
   const titleStart = 5;
   const titleDuration = 2.6;
   const detailDelay = 1.2;
@@ -213,6 +151,7 @@ button[aria-pressed="false"] { background: var(--site-bg); color: var(--site-mut
   let time = 0;
   let angle = 0;
   let pitch = 35 * Math.PI / 180;
+  /* 默认全部开启：飘雪、动画始终为开（仅在系统要求减少动效时关闭动画） */
   let motion = !reducedMotion.matches;
   let opening = motion;
   let snow = true;
@@ -223,7 +162,6 @@ button[aria-pressed="false"] { background: var(--site-bg); color: var(--site-mut
   let uiFont = 'system-ui, "PingFang SC", sans-serif';
   const sparks = [];
 
-  /* ---------- 主题色（读取 CSS 变量） ---------- */
   const cssVar = (name, fallback) => {
     const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     return v || fallback;
@@ -278,13 +216,11 @@ button[aria-pressed="false"] { background: var(--site-bg); color: var(--site-mut
   const dustSprite = sprites[3];
   const whiteSprite = sprites[4];
 
-  /* ---------- 个性化祝福 ---------- */
   const query = new URLSearchParams(location.search);
   const toName = (query.get('to') || '').trim().slice(0, 20);
   const fromName = (query.get('from') || '').trim().slice(0, 20);
   const blessing = (query.get('msg') || '').trim().slice(0, 40);
 
-  /* ---------- 树体 / 光带 / 雪 / 地面 ---------- */
   function profile(level) {
     return Math.max(0, 1 - level) ** 1.03;
   }
@@ -590,7 +526,6 @@ button[aria-pressed="false"] { background: var(--site-bg); color: var(--site-mut
     ctx.shadowColor = greetingShadow;
     ctx.font = (43 * typeMul) + 'px "Snell Roundhand", "Segoe Script", "Apple Chancery", cursive';
     if (appear > 0) {
-      /* 先起朦胧光晕，再渐渐收束成清晰字迹 */
       const haze = Math.sin(Math.PI * titleProgress);
       if (haze > .001) {
         ctx.globalAlpha = haze * .42;
@@ -702,7 +637,6 @@ button[aria-pressed="false"] { background: var(--site-bg); color: var(--site-mut
 
   function setMotion(active) {
     motion = active;
-    motionButton.setAttribute('aria-pressed', String(motion));
     if (motion) requestFrame();
     else {
       opening = false;
@@ -749,41 +683,18 @@ button[aria-pressed="false"] { background: var(--site-bg); color: var(--site-mut
   canvas.addEventListener('pointercancel', releasePointer);
   canvas.addEventListener('lostpointercapture', releasePointer);
 
-  document.getElementById('sparkle').addEventListener('click', () => {
-    const star = project(0, 1.047, 0);
-    burst(star.x, star.y);
-  });
-  snowButton.addEventListener('click', () => {
-    snow = !snow;
-    snowButton.setAttribute('aria-pressed', String(snow));
-    if (!motion) render();
-  });
-  motionButton.addEventListener('click', () => setMotion(!motion));
   reducedMotion.addEventListener('change', event => setMotion(!event.matches));
 
-  /* ---------- 音乐：Ghiblian Magic ---------- */
+  /* 音乐：默认尝试自动播放；被浏览器拦截则在首次点击画布时自动起播 */
   const soundtrack = document.getElementById('soundtrack');
-  musicButton.addEventListener('click', async () => {
-    if (!soundtrack.paused) {
-      soundtrack.pause();
-      return;
-    }
-    musicMessage.hidden = true;
-    try {
-      await soundtrack.play();
-    } catch (error) {
-      if (error.name !== 'AbortError') musicMessage.hidden = false;
-    }
-  });
-  soundtrack.addEventListener('playing', () => {
-    musicButton.setAttribute('aria-pressed', 'true');
-  });
-  soundtrack.addEventListener('pause', () => {
-    musicButton.setAttribute('aria-pressed', 'false');
-  });
-  soundtrack.addEventListener('error', () => {
-    musicButton.setAttribute('aria-pressed', 'false');
-    musicMessage.hidden = false;
+  function tryPlay() {
+    const p = soundtrack.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+  tryPlay();
+  window.addEventListener('pointerdown', function startOnce() {
+    if (soundtrack.paused) tryPlay();
+    window.removeEventListener('pointerdown', startOnce);
   });
 
   resize();
